@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SADCR Unsupervised Shift Report Generator</title>
+<style>
+    :root { --accent: #2ec4b6; --bg: #1a1a2e; --panel: #16213e; --border: #0f3460; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: #eee; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .header { text-align: center; margin-bottom: 30px; padding: 20px; background: linear-gradient(135deg, var(--panel), var(--bg)); border-radius: 10px; border: 1px solid var(--border); }
+    .header img { max-width: 110px; margin-bottom: 10px; }
+    .header h1 { margin: 5px 0; font-size: 1.3em; color: var(--accent); }
+    .header h2 { margin: 5px 0; font-size: 1.05em; color: #fff; font-weight: normal; }
+    .section { background: var(--panel); border-radius: 10px; padding: 20px; margin-bottom: 20px; border: 1px solid var(--border); }
+    .section-title { font-size: 1.1em; font-weight: bold; color: var(--accent); margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .form-row { display: flex; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; }
+    .form-row:last-child { margin-bottom: 0; }
+    .form-group { flex: 1; min-width: 180px; }
+    .form-group label { display: block; margin-bottom: 5px; font-size: 0.85em; color: #aaa; }
+    input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: #fff; font-size: 0.95em; font-family: inherit; }
+    input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    textarea { min-height: 160px; resize: vertical; }
+    .item { display: flex; gap: 10px; margin-bottom: 10px; }
+    .empty { color: #666; font-style: italic; text-align: center; padding: 15px; }
+    .center { display: flex; justify-content: center; margin-top: 10px; }
+    .button-row { display: flex; gap: 15px; justify-content: center; margin: 30px 0; flex-wrap: wrap; }
+    .btn { padding: 12px 30px; border: none; border-radius: 5px; font-size: 1em; cursor: pointer; font-weight: bold; }
+    .btn-generate { background: var(--accent); color: #000; }
+    .btn-generate:hover { filter: brightness(1.15); }
+    .btn-copy, .btn-add { background: var(--border); color: #fff; }
+    .btn-copy:hover, .btn-add:hover { background: #1a4a7a; }
+    .btn-add { padding: 10px 20px; font-size: 0.9em; }
+    .btn-clear { background: #333; color: #fff; }
+    .btn-clear:hover { background: #555; }
+    .btn-remove { background: #e94560; color: #fff; padding: 8px 15px; font-size: 0.85em; }
+    #output { min-height: 260px; color: #0f0; font-family: 'Courier New', monospace; font-size: 0.85em; }
+    .notice { position: fixed; top: 20px; right: 20px; background: var(--accent); color: #000; padding: 15px 25px; border-radius: 5px; font-weight: bold; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+    .notice.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <img src="https://i.postimg.cc/rFKvXTxL/image.png" alt="SADCR logo">
+        <h1>SAN ANDREAS DEPARTMENT OF CORRECTIONS AND REHABILITATION</h1>
+        <h2>Unsupervised Shift Report Generator</h2>
+    </div>
+
+    <div class="section">
+        <div class="section-title">REPORT INFORMATION</div>
+        <div class="form-row">
+            <div class="form-group"><label>REPORT DATE</label><input type="text" id="reportDate" placeholder="DD/MMM/YYYY"></div>
+            <div class="form-group"><label>REPORT TIME</label><input type="text" id="reportTime" placeholder="HH:MM"></div>
+        </div>
+        <div class="form-row">
+            <div class="form-group"><label>APPRENTICE NAME</label><input type="text" id="apprenticeName" placeholder="Firstname Lastname"></div>
+            <div class="form-group"><label>EMPLOYEE NUMBER</label><input type="text" id="employeeNumber" placeholder="Employee Number"></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">ITEMS COMPLETED FROM THE OJT CHECKLIST</div>
+        <div id="items"><div class="empty" id="emptyMsg">No items added yet. Click the button below to add.</div></div>
+        <div class="center"><button class="btn btn-add" onclick="addItem()">+ Add Item</button></div>
+    </div>
+
+    <div class="section">
+        <div class="section-title">SHIFT SUMMARY</div>
+        <textarea id="shiftSummary" placeholder="Summarise the shift..."></textarea>
+    </div>
+
+    <div class="button-row">
+        <button class="btn btn-clear" onclick="clearForm()">Clear Form</button>
+        <button class="btn btn-generate" onclick="generateBBCode()">Generate BBCode</button>
+        <button class="btn btn-copy" onclick="copyToClipboard()">Copy to Clipboard</button>
+    </div>
+
+    <div class="section">
+        <div class="section-title">GENERATED BBCODE</div>
+        <textarea id="output" readonly placeholder="Click 'Generate BBCode' to see the output here..."></textarea>
+    </div>
+</div>
+<div class="notice" id="notice">Copied to clipboard!</div>
+
+<script>
+    const val = id => document.getElementById(id).value.trim();
+    const items = document.getElementById('items');
+    const emptyMsg = document.getElementById('emptyMsg');
+
+    function syncEmpty() {
+        emptyMsg.style.display = items.querySelector('.item') ? 'none' : 'block';
+    }
+
+    function addItem() {
+        const row = document.createElement('div');
+        row.className = 'item';
+        row.innerHTML = `<input type="text" class="ojt-item" placeholder="e.g. Alarm Response">
+            <button class="btn btn-remove">Remove</button>`;
+        row.querySelector('button').onclick = () => { row.remove(); syncEmpty(); };
+        items.appendChild(row);
+        syncEmpty();
+        row.querySelector('input').focus();
+    }
+
+    function generateBBCode() {
+        const dateTime = [val('reportDate'), val('reportTime')].filter(Boolean).join(', ');
+        const list = [...document.querySelectorAll('.ojt-item')]
+            .map(i => i.value.trim()).filter(Boolean)
+            .map(t => '[*]' + t).join('\n');
+
+        document.getElementById('output').value = `[altdivbox=white,1,white,1,20,20][center][imgmw=150]https://i.postimg.cc/rFKvXTxL/image.png[/imgmw]
+[size=120][b]SAN ANDREAS DEPARTMENT OF CORRECTIONS AND REHABILITATION[/b][/size]
+[size=110][b]UNSUPERVISED SHIFT REPORT[/b][/size][/center]
+[hr][/hr]
+
+
+[b]Report Date and Time:[/b] ${dateTime}
+[b]Apprentice Name:[/b] ${val('apprenticeName')}
+[b]Employee Number:[/b] ${val('employeeNumber')}
+
+[b]ITEMS COMPLETED FROM THE OJT CHECKLIST[/b]
+[list]${list}[/list]
+
+[b]SHIFT SUMMARY[/b]
+${val('shiftSummary')}[/altdivbox]`;
+    }
+
+    function copyToClipboard() {
+        const output = document.getElementById('output');
+        if (!output.value) generateBBCode();
+        const done = () => {
+            const n = document.getElementById('notice');
+            n.classList.add('show');
+            setTimeout(() => n.classList.remove('show'), 2000);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(output.value).then(done);
+        } else {
+            output.select();
+            document.execCommand('copy');
+            done();
+        }
+    }
+
+    function clearForm() {
+        document.querySelectorAll('input[type="text"], textarea').forEach(el => el.value = '');
+        items.querySelectorAll('.item').forEach(el => el.remove());
+        syncEmpty();
+    }
+</script>
+</body>
+</html>
